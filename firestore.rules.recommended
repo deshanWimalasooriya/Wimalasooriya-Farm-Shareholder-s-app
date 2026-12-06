@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : '';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        userRole() == 'Admin' ||
+        userRole() == 'Admin / Manager'
+      );
+    }
+
+    function isShareholder() {
+      return isSignedIn() && userRole() == 'Shareholder';
+    }
+
+    // ==================== USERS ====================
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // ==================== EQUITY CONFIG & HISTORY ====================
+    match /farm_settings/equity {
+      allow read: if isAdmin() || isShareholder();
+      allow write: if isAdmin();
+    }
+
+    match /equity_config_history/{historyId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /farm_settings/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /farm_metrics/inventory {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /farm_metrics/shareholder_summary {
+      allow read: if isAdmin() || isShareholder();
+      allow write: if isAdmin();
+    }
+
+    // ==================== SHAREHOLDERS ====================
+    match /shareholders/{uid} {
+      allow read: if isAdmin() || (isShareholder() && request.auth.uid == uid);
+      allow create, delete: if isAdmin();
+      // Shareholders may ONLY update their own bank transfer fields
+      allow update: if isAdmin() || (
+        isShareholder() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['bankName', 'bankBranch', 'accountNumber', 'accountHolderName', 'updatedAt'])
+      );
+    }
+
+    // ==================== SHARE TRANSACTIONS AUDIT LEDGER ====================
+    match /share_transactions/{txId} {
+      allow read: if isAdmin() || (isShareholder() && resource.data.shareholderUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // ==================== MONTHLY PROFITS, PER-USER DIVIDENDS & SETTLEMENTS ====================
+    match /monthly_profit_logs/{monthKey} {
+      allow read: if isAdmin() || (isShareholder() && resource.data.status == 'confirmed');
+      allow write: if isAdmin();
+    }
+
+    match /shareholder_monthly_dividends/{docId} {
+      allow read: if isAdmin() || (isShareholder() && resource.data.shareholderUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    match /dividend_settlements/{settlementId} {
+      allow read: if isAdmin() || (isShareholder() && resource.data.shareholderUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // ==================== LEGACY DIVIDEND CYCLES & PAYOUTS ====================
+    match /dividend_cycles/{cycleId} {
+      allow read: if isAdmin() || isShareholder();
+      allow write: if isAdmin();
+    }
+
+    match /dividend_payouts/{payoutId} {
+      allow read: if isAdmin() || (isShareholder() && resource.data.shareholderUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // ==================== SHARE BUY / EXIT REQUESTS ====================
+    match /share_requests/{requestId} {
+      allow read: if isAdmin() || (isShareholder() && resource.data.shareholderUid == request.auth.uid);
+      allow create: if isAdmin() || (
+        isShareholder() &&
+        request.resource.data.shareholderUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.requestedShares is int &&
+        request.resource.data.requestedShares > 0
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // ==================== RESTRICTED OPERATIONAL COLLECTIONS ====================
+    // Explicitly block Shareholders from raw customer orders, customers, or financial_ledger
+    match /orders/{orderId} {
+      allow read, write: if !isShareholder() && isSignedIn();
+    }
+
+    match /customers/{customerId} {
+      allow read, write: if !isShareholder() && isSignedIn();
+    }
+
+    match /financial_ledger/{entryId} {
+      allow read, write: if !isShareholder() && isSignedIn();
+    }
+  }
+}

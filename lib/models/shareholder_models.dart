@@ -1,0 +1,541 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+DateTime? parseShareholderDateTime(dynamic value) {
+  if (value == null) return null;
+  if (value is Timestamp) return value.toDate();
+  if (value is String) return DateTime.tryParse(value);
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return null;
+}
+
+class EquityConfig {
+  final double companyValuationLkr;
+  final double investorPoolPercent;
+  final double sharePriceLkr;
+  final int totalShares;
+  final int founderShares;
+  final int investorPoolLimit;
+  final int allocatedInvestorShares;
+  final int maxShareholders;
+  final int activeShareholderCount;
+  final double minDividendPayoutLkr;
+  final DateTime? updatedAt;
+
+  const EquityConfig({
+    this.companyValuationLkr = 5000000.0,
+    this.investorPoolPercent = 20.0,
+    this.sharePriceLkr = 100.0,
+    this.totalShares = 50000,
+    this.founderShares = 40000,
+    this.investorPoolLimit = 10000,
+    this.allocatedInvestorShares = 0,
+    this.maxShareholders = 49,
+    this.activeShareholderCount = 0,
+    this.minDividendPayoutLkr = 5000.0,
+    this.updatedAt,
+  });
+
+  int get availableInvestorShares =>
+      (investorPoolLimit - allocatedInvestorShares).clamp(0, investorPoolLimit);
+
+  double get investorPoolUtilizationPercent =>
+      investorPoolLimit > 0 ? (allocatedInvestorShares / investorPoolLimit) * 100.0 : 0.0;
+
+  double get founderPercent => (100.0 - investorPoolPercent).clamp(0.0, 100.0);
+
+  factory EquityConfig.fromMap(Map<String, dynamic> data) {
+    final sharePrice = (data['sharePriceLkr'] as num?)?.toDouble() ?? 100.0;
+    final valuation = (data['companyValuationLkr'] as num?)?.toDouble() ??
+        (((data['totalShares'] as num?)?.toInt() ?? 50000) * sharePrice);
+    final poolPct = (data['investorPoolPercent'] as num?)?.toDouble() ?? 20.0;
+    final derivedTotal = (data['totalShares'] as num?)?.toInt() ??
+        (sharePrice > 0 ? (valuation / sharePrice).round() : 50000);
+    final derivedPoolLimit = (data['investorPoolLimit'] as num?)?.toInt() ??
+        (derivedTotal * (poolPct / 100.0)).round();
+    final derivedFounder = (data['founderShares'] as num?)?.toInt() ??
+        (derivedTotal - derivedPoolLimit);
+
+    return EquityConfig(
+      companyValuationLkr: valuation,
+      investorPoolPercent: poolPct,
+      sharePriceLkr: sharePrice,
+      totalShares: derivedTotal,
+      founderShares: derivedFounder,
+      investorPoolLimit: derivedPoolLimit,
+      allocatedInvestorShares: (data['allocatedInvestorShares'] as num?)?.toInt() ?? 0,
+      maxShareholders: (data['maxShareholders'] as num?)?.toInt() ?? 49,
+      activeShareholderCount: (data['activeShareholderCount'] as num?)?.toInt() ?? 0,
+      minDividendPayoutLkr: (data['minDividendPayoutLkr'] as num?)?.toDouble() ?? 5000.0,
+      updatedAt: parseShareholderDateTime(data['updatedAt']),
+    );
+  }
+}
+
+class ShareholderProfile {
+  final String uid;
+  final String name;
+  final String email;
+  final String phone;
+  final String nic;
+  final String bankName;
+  final String bankBranch;
+  final String accountNumber;
+  final String accountHolderName;
+  final int sharesOwned;
+  final double totalInvestedLkr;
+  final String certificateNo;
+  final String status; // 'active' | 'exited'
+  final double unpaidDividendBalanceLkr;
+  final double totalDividendsEarnedLkr;
+  final double totalDividendsPaidLkr;
+  final DateTime? joinedAt;
+  final DateTime? updatedAt;
+
+  const ShareholderProfile({
+    required this.uid,
+    required this.name,
+    required this.email,
+    this.phone = '',
+    this.nic = '',
+    this.bankName = '',
+    this.bankBranch = '',
+    this.accountNumber = '',
+    this.accountHolderName = '',
+    this.sharesOwned = 0,
+    this.totalInvestedLkr = 0.0,
+    this.certificateNo = '',
+    this.status = 'active',
+    this.unpaidDividendBalanceLkr = 0.0,
+    this.totalDividendsEarnedLkr = 0.0,
+    this.totalDividendsPaidLkr = 0.0,
+    this.joinedAt,
+    this.updatedAt,
+  });
+
+  double ownershipPercentage([int totalShares = 50000]) {
+    if (totalShares <= 0) return 0.0;
+    return (sharesOwned / totalShares) * 100.0;
+  }
+
+  factory ShareholderProfile.fromMap(Map<String, dynamic> data, String id) {
+    return ShareholderProfile(
+      uid: (data['uid'] ?? id).toString(),
+      name: (data['name'] ?? '').toString(),
+      email: (data['email'] ?? '').toString(),
+      phone: (data['phone'] ?? '').toString(),
+      nic: (data['nic'] ?? '').toString(),
+      bankName: (data['bankName'] ?? '').toString(),
+      bankBranch: (data['bankBranch'] ?? '').toString(),
+      accountNumber: (data['accountNumber'] ?? '').toString(),
+      accountHolderName: (data['accountHolderName'] ?? '').toString(),
+      sharesOwned: (data['sharesOwned'] as num?)?.toInt() ?? 0,
+      totalInvestedLkr: (data['totalInvestedLkr'] as num?)?.toDouble() ?? 0.0,
+      certificateNo: (data['certificateNo'] ?? '').toString(),
+      status: (data['status'] ?? 'active').toString(),
+      unpaidDividendBalanceLkr:
+          (data['unpaidDividendBalanceLkr'] as num?)?.toDouble() ?? 0.0,
+      totalDividendsEarnedLkr:
+          (data['totalDividendsEarnedLkr'] as num?)?.toDouble() ?? 0.0,
+      totalDividendsPaidLkr:
+          (data['totalDividendsPaidLkr'] as num?)?.toDouble() ?? 0.0,
+      joinedAt: parseShareholderDateTime(data['joinedAt']),
+      updatedAt: parseShareholderDateTime(data['updatedAt']),
+    );
+  }
+}
+
+class FarmOperationalSummary {
+  final int activeHens;
+  final int totalEggs;
+  final double currentMonthRevenue;
+  final double currentMonthExpenses;
+  final int currentMonthEggYield;
+  final DateTime? updatedAt;
+
+  const FarmOperationalSummary({
+    this.activeHens = 0,
+    this.totalEggs = 0,
+    this.currentMonthRevenue = 0.0,
+    this.currentMonthExpenses = 0.0,
+    this.currentMonthEggYield = 0,
+    this.updatedAt,
+  });
+
+  factory FarmOperationalSummary.fromMap(Map<String, dynamic> data) {
+    return FarmOperationalSummary(
+      activeHens: (data['activeHens'] as num?)?.toInt() ?? 0,
+      totalEggs: (data['totalEggs'] as num?)?.toInt() ?? 0,
+      currentMonthRevenue: (data['currentMonthRevenue'] as num?)?.toDouble() ?? 0.0,
+      currentMonthExpenses: (data['currentMonthExpenses'] as num?)?.toDouble() ?? 0.0,
+      currentMonthEggYield: (data['currentMonthEggYield'] as num?)?.toInt() ?? 0,
+      updatedAt: parseShareholderDateTime(data['updatedAt']),
+    );
+  }
+}
+
+class ShareTransaction {
+  final String id;
+  final String type;
+  final String shareholderUid;
+  final String shareholderName;
+  final int shares;
+  final double pricePerShare;
+  final double totalValueLkr;
+  final String certificateRef;
+  final String notes;
+  final DateTime? timestamp;
+
+  const ShareTransaction({
+    required this.id,
+    required this.type,
+    required this.shareholderUid,
+    required this.shareholderName,
+    required this.shares,
+    required this.pricePerShare,
+    required this.totalValueLkr,
+    this.certificateRef = '',
+    this.notes = '',
+    this.timestamp,
+  });
+
+  factory ShareTransaction.fromMap(Map<String, dynamic> data, String id) {
+    return ShareTransaction(
+      id: id,
+      type: (data['type'] ?? 'issue').toString(),
+      shareholderUid: (data['shareholderUid'] ?? '').toString(),
+      shareholderName: (data['shareholderName'] ?? '').toString(),
+      shares: (data['shares'] as num?)?.toInt() ?? 0,
+      pricePerShare: (data['pricePerShare'] as num?)?.toDouble() ?? 100.0,
+      totalValueLkr: (data['totalValueLkr'] as num?)?.toDouble() ?? 0.0,
+      certificateRef: (data['certificateRef'] ?? '').toString(),
+      notes: (data['notes'] ?? '').toString(),
+      timestamp: parseShareholderDateTime(data['timestamp']),
+    );
+  }
+}
+
+class MonthlyProfitLog {
+  final String monthKey;
+  final int year;
+  final int month;
+  final String periodLabel;
+  final double systemCalculatedRevenue;
+  final double systemCalculatedExpenses;
+  final double systemCalculatedProfit;
+  final double confirmedProfit;
+  final String adjustmentReason;
+  final double companyValuationSnapshot;
+  final double investorPoolPercentSnapshot;
+  final int investorPoolLimitSnapshot;
+  final double totalAllocatedInvestorPayout;
+  final String status;
+  final DateTime? confirmedAt;
+
+  const MonthlyProfitLog({
+    required this.monthKey,
+    required this.year,
+    required this.month,
+    required this.periodLabel,
+    required this.systemCalculatedRevenue,
+    required this.systemCalculatedExpenses,
+    required this.systemCalculatedProfit,
+    required this.confirmedProfit,
+    this.adjustmentReason = '',
+    required this.companyValuationSnapshot,
+    required this.investorPoolPercentSnapshot,
+    required this.investorPoolLimitSnapshot,
+    required this.totalAllocatedInvestorPayout,
+    this.status = 'confirmed',
+    this.confirmedAt,
+  });
+
+  factory MonthlyProfitLog.fromMap(Map<String, dynamic> data, String id) {
+    return MonthlyProfitLog(
+      monthKey: (data['monthKey'] ?? id).toString(),
+      year: (data['year'] as num?)?.toInt() ?? DateTime.now().year,
+      month: (data['month'] as num?)?.toInt() ?? 1,
+      periodLabel: (data['periodLabel'] ?? id).toString(),
+      systemCalculatedRevenue:
+          (data['systemCalculatedRevenue'] as num?)?.toDouble() ?? 0.0,
+      systemCalculatedExpenses:
+          (data['systemCalculatedExpenses'] as num?)?.toDouble() ?? 0.0,
+      systemCalculatedProfit:
+          (data['systemCalculatedProfit'] as num?)?.toDouble() ?? 0.0,
+      confirmedProfit: (data['confirmedProfit'] as num?)?.toDouble() ?? 0.0,
+      adjustmentReason: (data['adjustmentReason'] ?? '').toString(),
+      companyValuationSnapshot:
+          (data['companyValuationSnapshot'] as num?)?.toDouble() ?? 5000000.0,
+      investorPoolPercentSnapshot:
+          (data['investorPoolPercentSnapshot'] as num?)?.toDouble() ?? 20.0,
+      investorPoolLimitSnapshot:
+          (data['investorPoolLimitSnapshot'] as num?)?.toInt() ?? 10000,
+      totalAllocatedInvestorPayout:
+          (data['totalAllocatedInvestorPayout'] as num?)?.toDouble() ?? 0.0,
+      status: (data['status'] ?? 'confirmed').toString(),
+      confirmedAt: parseShareholderDateTime(data['confirmedAt']),
+    );
+  }
+}
+
+class ShareholderMonthlyDividend {
+  final String id;
+  final String monthKey;
+  final int year;
+  final String periodLabel;
+  final String shareholderUid;
+  final String shareholderName;
+  final int sharesSnapshot;
+  final double ownershipPctSnapshot;
+  final double confirmedMonthlyProfitSnapshot;
+  final double dividendAmountLkr;
+  final String payoutStatus; // 'unpaid' | 'paid'
+  final String? settlementId;
+  final DateTime? createdAt;
+  final DateTime? paidAt;
+
+  const ShareholderMonthlyDividend({
+    required this.id,
+    required this.monthKey,
+    required this.year,
+    required this.periodLabel,
+    required this.shareholderUid,
+    required this.shareholderName,
+    required this.sharesSnapshot,
+    required this.ownershipPctSnapshot,
+    required this.confirmedMonthlyProfitSnapshot,
+    required this.dividendAmountLkr,
+    this.payoutStatus = 'unpaid',
+    this.settlementId,
+    this.createdAt,
+    this.paidAt,
+  });
+
+  bool get isPaid => payoutStatus == 'paid';
+
+  factory ShareholderMonthlyDividend.fromMap(
+    Map<String, dynamic> data,
+    String id,
+  ) {
+    return ShareholderMonthlyDividend(
+      id: id,
+      monthKey: (data['monthKey'] ?? '').toString(),
+      year: (data['year'] as num?)?.toInt() ?? DateTime.now().year,
+      periodLabel: (data['periodLabel'] ?? '').toString(),
+      shareholderUid: (data['shareholderUid'] ?? '').toString(),
+      shareholderName: (data['shareholderName'] ?? '').toString(),
+      sharesSnapshot: (data['sharesSnapshot'] as num?)?.toInt() ?? 0,
+      ownershipPctSnapshot:
+          (data['ownershipPctSnapshot'] as num?)?.toDouble() ?? 0.0,
+      confirmedMonthlyProfitSnapshot:
+          (data['confirmedMonthlyProfitSnapshot'] as num?)?.toDouble() ?? 0.0,
+      dividendAmountLkr:
+          (data['dividendAmountLkr'] as num?)?.toDouble() ?? 0.0,
+      payoutStatus: (data['payoutStatus'] ?? 'unpaid').toString(),
+      settlementId: data['settlementId']?.toString(),
+      createdAt: parseShareholderDateTime(data['createdAt']),
+      paidAt: parseShareholderDateTime(data['paidAt']),
+    );
+  }
+}
+
+class DividendSettlement {
+  final String id;
+  final String shareholderUid;
+  final String shareholderName;
+  final int fiscalYear;
+  final double amountPaidLkr;
+  final List<String> includedMonthKeys;
+  final String bankName;
+  final String bankBranch;
+  final String accountNumber;
+  final String accountHolderName;
+  final String paymentReference;
+  final String notes;
+  final DateTime? paidAt;
+
+  const DividendSettlement({
+    required this.id,
+    required this.shareholderUid,
+    required this.shareholderName,
+    required this.fiscalYear,
+    required this.amountPaidLkr,
+    required this.includedMonthKeys,
+    this.bankName = '',
+    this.bankBranch = '',
+    this.accountNumber = '',
+    this.accountHolderName = '',
+    this.paymentReference = '',
+    this.notes = '',
+    this.paidAt,
+  });
+
+  factory DividendSettlement.fromMap(Map<String, dynamic> data, String id) {
+    final rawKeys = data['includedMonthKeys'];
+    final keys = rawKeys is List
+        ? rawKeys.map((e) => e.toString()).toList()
+        : <String>[];
+    return DividendSettlement(
+      id: id,
+      shareholderUid: (data['shareholderUid'] ?? '').toString(),
+      shareholderName: (data['shareholderName'] ?? '').toString(),
+      fiscalYear: (data['fiscalYear'] as num?)?.toInt() ?? DateTime.now().year,
+      amountPaidLkr: (data['amountPaidLkr'] as num?)?.toDouble() ?? 0.0,
+      includedMonthKeys: keys,
+      bankName: (data['bankName'] ?? '').toString(),
+      bankBranch: (data['bankBranch'] ?? '').toString(),
+      accountNumber: (data['accountNumber'] ?? '').toString(),
+      accountHolderName: (data['accountHolderName'] ?? '').toString(),
+      paymentReference: (data['paymentReference'] ?? '').toString(),
+      notes: (data['notes'] ?? '').toString(),
+      paidAt: parseShareholderDateTime(data['paidAt']),
+    );
+  }
+}
+
+class DividendCycle {
+  final String id;
+  final String periodLabel;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final double grossRevenue;
+  final double operatingExpenses;
+  final double directorSalary;
+  final double retainedReserve;
+  final double taxAndAuditProvision;
+  final double distributableProfit;
+  final double investorPoolPercent;
+  final double investorPoolPayout;
+  final double dividendPerShare;
+  final String status;
+  final DateTime? declaredAt;
+
+  const DividendCycle({
+    required this.id,
+    required this.periodLabel,
+    this.startDate,
+    this.endDate,
+    required this.grossRevenue,
+    required this.operatingExpenses,
+    required this.directorSalary,
+    required this.retainedReserve,
+    required this.taxAndAuditProvision,
+    required this.distributableProfit,
+    this.investorPoolPercent = 20.0,
+    required this.investorPoolPayout,
+    required this.dividendPerShare,
+    this.status = 'declared',
+    this.declaredAt,
+  });
+
+  factory DividendCycle.fromMap(Map<String, dynamic> data, String id) {
+    return DividendCycle(
+      id: id,
+      periodLabel: (data['periodLabel'] ?? id).toString(),
+      startDate: parseShareholderDateTime(data['startDate']),
+      endDate: parseShareholderDateTime(data['endDate']),
+      grossRevenue: (data['grossRevenue'] as num?)?.toDouble() ?? 0.0,
+      operatingExpenses: (data['operatingExpenses'] as num?)?.toDouble() ?? 0.0,
+      directorSalary: (data['directorSalary'] as num?)?.toDouble() ?? 0.0,
+      retainedReserve: (data['retainedReserve'] as num?)?.toDouble() ?? 0.0,
+      taxAndAuditProvision: (data['taxAndAuditProvision'] as num?)?.toDouble() ?? 0.0,
+      distributableProfit: (data['distributableProfit'] as num?)?.toDouble() ?? 0.0,
+      investorPoolPercent: (data['investorPoolPercent'] as num?)?.toDouble() ?? 20.0,
+      investorPoolPayout: (data['investorPoolPayout'] as num?)?.toDouble() ?? 0.0,
+      dividendPerShare: (data['dividendPerShare'] as num?)?.toDouble() ?? 0.0,
+      status: (data['status'] ?? 'declared').toString(),
+      declaredAt: parseShareholderDateTime(data['declaredAt']),
+    );
+  }
+}
+
+class DividendPayout {
+  final String id;
+  final String cycleId;
+  final String periodLabel;
+  final String shareholderUid;
+  final String shareholderName;
+  final int sharesSnapshot;
+  final double ownershipPct;
+  final double payoutAmountLkr;
+  final String status;
+  final String paymentReference;
+  final DateTime? paidAt;
+
+  const DividendPayout({
+    required this.id,
+    required this.cycleId,
+    required this.periodLabel,
+    required this.shareholderUid,
+    required this.shareholderName,
+    required this.sharesSnapshot,
+    required this.ownershipPct,
+    required this.payoutAmountLkr,
+    this.status = 'pending',
+    this.paymentReference = '',
+    this.paidAt,
+  });
+
+  bool get isPaid => status == 'paid';
+
+  factory DividendPayout.fromMap(Map<String, dynamic> data, String id) {
+    return DividendPayout(
+      id: id,
+      cycleId: (data['cycleId'] ?? '').toString(),
+      periodLabel: (data['periodLabel'] ?? '').toString(),
+      shareholderUid: (data['shareholderUid'] ?? '').toString(),
+      shareholderName: (data['shareholderName'] ?? '').toString(),
+      sharesSnapshot: (data['sharesSnapshot'] as num?)?.toInt() ?? 0,
+      ownershipPct: (data['ownershipPct'] as num?)?.toDouble() ?? 0.0,
+      payoutAmountLkr: (data['payoutAmountLkr'] as num?)?.toDouble() ?? 0.0,
+      status: (data['status'] ?? 'pending').toString(),
+      paymentReference: (data['paymentReference'] ?? '').toString(),
+      paidAt: parseShareholderDateTime(data['paidAt']),
+    );
+  }
+}
+
+class ShareRequest {
+  final String id;
+  final String shareholderUid;
+  final String shareholderName;
+  final String requestType;
+  final int requestedShares;
+  final double estimatedValueLkr;
+  final String note;
+  final String status;
+  final String adminResponseNote;
+  final DateTime? createdAt;
+  final DateTime? resolvedAt;
+
+  const ShareRequest({
+    required this.id,
+    required this.shareholderUid,
+    required this.shareholderName,
+    required this.requestType,
+    required this.requestedShares,
+    required this.estimatedValueLkr,
+    this.note = '',
+    this.status = 'pending',
+    this.adminResponseNote = '',
+    this.createdAt,
+    this.resolvedAt,
+  });
+
+  bool get isBuyMore => requestType == 'buy_more';
+
+  factory ShareRequest.fromMap(Map<String, dynamic> data, String id) {
+    return ShareRequest(
+      id: id,
+      shareholderUid: (data['shareholderUid'] ?? '').toString(),
+      shareholderName: (data['shareholderName'] ?? '').toString(),
+      requestType: (data['requestType'] ?? 'buy_more').toString(),
+      requestedShares: (data['requestedShares'] as num?)?.toInt() ?? 0,
+      estimatedValueLkr: (data['estimatedValueLkr'] as num?)?.toDouble() ?? 0.0,
+      note: (data['note'] ?? '').toString(),
+      status: (data['status'] ?? 'pending').toString(),
+      adminResponseNote: (data['adminResponseNote'] ?? '').toString(),
+      createdAt: parseShareholderDateTime(data['createdAt']),
+      resolvedAt: parseShareholderDateTime(data['resolvedAt']),
+    );
+  }
+}
