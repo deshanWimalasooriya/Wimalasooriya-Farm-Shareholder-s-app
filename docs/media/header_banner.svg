@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" width="1200" height="240" fill="none">
+  <defs>
+    <linearGradient id="emeraldBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#072B20" />
+      <stop offset="50%" stop-color="#0B3D2E" />
+      <stop offset="100%" stop-color="#198754" />
+    </linearGradient>
+
+    <linearGradient id="goldShimmer" x1="-100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.15" />
+      <stop offset="45%" stop-color="#F6E27A" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#D4AF37" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.15" />
+      <animate attributeName="x1" values="-100%;100%;-100%" dur="6s" repeatCount="indefinite" />
+      <animate attributeName="x2" values="0%;200%;0%" dur="6s" repeatCount="indefinite" />
+    </linearGradient>
+
+    <linearGradient id="waveEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#198754" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#20A669" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#0B3D2E" stop-opacity="0.35" />
+    </linearGradient>
+
+    <linearGradient id="waveGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.08" />
+      <stop offset="50%" stop-color="#D4AF37" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.08" />
+    </linearGradient>
+
+    <clipPath id="bannerClip">
+      <rect x="0" y="0" width="1200" height="240" rx="18" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    <!-- Base Emerald Gradient -->
+    <rect width="1200" height="240" fill="url(#emeraldBg)" />
+
+    <!-- Subtle Ambient Glow -->
+    <circle cx="220" cy="40" r="180" fill="#198754" fill-opacity="0.22" />
+    <circle cx="990" cy="190" r="210" fill="#D4AF37" fill-opacity="0.10" />
+
+    <!-- Back Animated Wave -->
+    <path d="M0,155 C200,120 400,190 600,155 C800,120 1000,190 1200,155 C1400,120 1600,190 1800,155 C2000,120 2200,190 2400,155 L2400,240 L0,240 Z" fill="url(#waveEmerald)">
+      <animateTransform attributeName="transform" type="translate" from="0 0" to="-1200 0" dur="14s" repeatCount="indefinite" />
+    </path>
+
+    <!-- Front Animated Gold-Tinted Wave -->
+    <path d="M0,178 C240,210 420,145 600,178 C780,210 1020,145 1200,178 C1440,210 1620,145 1800,178 C1980,210 2220,145 2400,178 L2400,240 L0,240 Z" fill="url(#waveGold)">
+      <animateTransform attributeName="transform" type="translate" from="-1200 0" to="0 0" dur="10s" repeatCount="indefinite" />
+    </path>
+
+    <!-- Crisp Gold Shimmer Accent Line -->
+    <rect x="0" y="0" width="1200" height="4" fill="url(#goldShimmer)" />
+    <rect x="440" y="162" width="320" height="2.5" rx="1.25" fill="url(#goldShimmer)" />
+
+    <!-- Subtle Border Frame -->
+    <rect x="1" y="1" width="1198" height="238" rx="17" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1.5" />
+
+    <!-- Typography -->
+    <text x="600" y="96" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="1.2">
+      Wimalasooriya Farms
+    </text>
+    <text x="600" y="138" text-anchor="middle" fill="#F8FAFC" fill-opacity="0.92" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="21" font-weight="600" letter-spacing="0.8">
+      Shareholder &amp; Investor Portal • Android App
+    </text>
+  </g>
+</svg>

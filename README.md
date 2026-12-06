@@ -1,20 +1,17 @@
 <div align="center">
 
-<!-- Animated SVG Wave Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B3D2E,50:198754,100:D4AF37&height=210&section=header&text=Wimalasooriya%20Investors&fontSize=42&fontColor=FFFFFF&fontAlignY=38&desc=Private%20Equity%20%26%20Shareholder%20Investor%20Portal&descSize=18&descAlignY=60&descColor=F8FAFC&animation=fadeIn" width="100%" alt="Wimalasooriya Investors Header Banner" />
+<!-- Self-Contained Animated SVG Header Banner -->
+<img src="docs/media/header_banner.svg" width="100%" alt="Wimalasooriya Farms Shareholder & Investor Portal Banner" />
+
+<br /><br />
+
+<img src="assets/logo/Corporate_logo_design_for_farm_9c195630.jpg" width="116" style="border-radius: 16px;" alt="Wimalasooriya Farms Corporate Crest" />
+
+<br /><br />
+
+**Real-Time Shareholding & Equity Portal** &nbsp;•&nbsp; **Monthly Farm Profit & Dividend Logs** &nbsp;•&nbsp; **Self-Service Investor Verification**
 
 <br />
-
-<img src="assets/logo/Corporate_logo_design_for_farm_9c195630.jpg" width="112" alt="Wimalasooriya Farms Corporate Crest" />
-
-<br /><br />
-
-<!-- Animated Typing SVG Subtitle -->
-<a href="https://github.com/Wimalasooriya-Farm-Shareholder-s-app">
-  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=20&duration=3200&pause=1000&color=D4AF37&center=true&vCenter=true&width=720&lines=Real-Time+Shareholding+%26+Equity+Portal+for+Investors;Transparent+Monthly+Farm+Profit+%26+Dividend+Logs;Self-Service+Investor+Sign-Up+with+Live+Admin+Verification;Pvt+Ltd+Share+Requests%2C+Audit+Ledger+%26+Bank+Payout+Tracking" alt="Animated Feature Taglines" />
-</a>
-
-<br /><br />
 
 <!-- Shields.io Badges -->
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=for-the-badge&logo=flutter&logoColor=white)
@@ -241,7 +238,7 @@ Output APK path: `build\app\outputs\flutter-apk\app-release.apk`
 
 <div align="center">
 
-<!-- Animated SVG Wave Footer -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:D4AF37,50:198754,100:0B3D2E&height=120&section=footer&text=Wimalasooriya%20Farms%20(Pvt)%20Ltd&fontSize=20&fontColor=FFFFFF&fontAlignY=70" width="100%" alt="Wimalasooriya Farms Footer Banner" />
+<!-- Self-Contained Animated SVG Footer Banner -->
+<img src="docs/media/footer_banner.svg" width="100%" alt="Wimalasooriya Farms Footer Banner" />
 
 </div>
